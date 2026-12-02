@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Art & Craft Studio 3D</title>
+<style>
+  :root{--ink:#3b2a20;--accent:#e4572e;--glass:rgba(255,250,242,.88);--line:rgba(59,42,32,.14)}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;background:#f2e6d4;font-family:system-ui,-apple-system,"Segoe UI","Noto Sans Thai","Sarabun",Tahoma,sans-serif;color:var(--ink)}
+  canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+  #panel{position:fixed;left:14px;top:14px;width:310px;max-height:calc(100vh - 28px);overflow:auto;background:var(--glass);backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:18px;padding:14px 14px 16px;box-shadow:0 10px 30px rgba(80,50,20,.18)}
+  h1{font-size:18px;margin:0 0 2px}
+  .sub{margin:0 0 10px;font-size:12px;opacity:.7}
+  .tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-bottom:10px}
+  button,select,input{font:inherit}
+  .tabs button{border:1px solid var(--line);background:#fff;border-radius:10px;padding:7px 2px;font-size:12px;cursor:pointer;color:var(--ink)}
+  .tabs button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+  section{display:none}
+  section.on{display:block}
+  label.row,.row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:9px 0;font-size:13px}
+  .row input[type=range]{flex:1;accent-color:var(--accent)}
+  .row output{min-width:38px;text-align:right;font-variant-numeric:tabular-nums;font-size:12px;opacity:.75}
+  .btns{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+  .btn{border:1px solid var(--line);background:#fff;border-radius:10px;padding:7px 10px;font-size:12.5px;cursor:pointer;color:var(--ink)}
+  .btn:hover{background:#fff1e6}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  .btn.primary:hover{filter:brightness(1.07)}
+  .btn.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+  h3{margin:12px 0 4px;font-size:12px;letter-spacing:.04em;text-transform:uppercase;opacity:.6}
+  input[type=color]{width:44px;height:30px;padding:0;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer}
+  select{border:1px solid var(--line);border-radius:8px;padding:5px 8px;background:#fff}
+  .sw{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+  .sw i{width:24px;height:24px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px var(--line);cursor:pointer}
+  .sw i.on{box-shadow:0 0 0 2px var(--ink)}
+  .hint{font-size:12px;line-height:1.55;opacity:.8;margin:6px 0}
+  .hint b{color:var(--accent)}
+  #stat{position:fixed;right:14px;top:14px;background:var(--glass);border:1px solid var(--line);border-radius:14px;padding:10px 14px;font-size:12.5px;line-height:1.7;min-width:170px;box-shadow:0 8px 24px rgba(80,50,20,.15)}
+  #stat b{font-variant-numeric:tabular-nums}
+  #tip{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);background:rgba(59,42,32,.82);color:#fff;font-size:12.5px;padding:8px 16px;border-radius:999px;pointer-events:none;white-space:nowrap;max-width:94vw;overflow:hidden;text-overflow:ellipsis}
+  #toggle{display:none}
+  #err{position:fixed;inset:0;display:none;align-items:center;justify-content:center;text-align:center;padding:30px;font-size:16px}
+  @media(max-width:720px){
+    #panel{left:8px;right:8px;top:auto;bottom:8px;width:auto;max-height:44vh}
+    #stat{top:8px;right:8px;font-size:11.5px;padding:8px 10px;min-width:0}
+    #tip{display:none}
+  }
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="err">ไม่สามารถโหลด Three.js ได้ — กรุณาเชื่อมต่ออินเทอร์เน็ตแล้วรีเฟรชหน้านี้</div>
+
+<div id="panel">
+  <h1>🎨 Art &amp; Craft Studio 3D</h1>
+  <p class="sub">สตูดิโอศิลปะและงานฝีมือจำลอง — ปั้นเซรามิก วาดภาพ เก็บผลงานขึ้นชั้น</p>
+  <div class="tabs">
+    <button data-view="overview" class="on">สตูดิโอ</button>
+    <button data-view="pottery">ปั้นหม้อ</button>
+    <button data-view="easel">วาดภาพ</button>
+    <button data-view="shelf">ชั้นโชว์</button>
+  </div>
+
+  <section data-sec="overview" class="on">
+    <p class="hint">ยินดีต้อนรับสู่สตูดิโอ! มี 3 มุมให้ลองเล่น:</p>
+    <p class="hint">🏺 <b>แป้นปั้นหม้อ</b> (ซ้าย) — ลากบนดินเหนียวที่กำลังหมุนเพื่อดัน/ดึงรูปทรง แล้วเคลือบสีและเผาในเตา</p>
+    <p class="hint">🖼️ <b>ขาตั้งภาพ</b> (ขวา) — วาดบนผ้าใบด้วยพู่กัน สเปรย์ ชอล์ก</p>
+    <p class="hint">🎨 <b>โต๊ะสี</b> (ตรงกลาง) — คลิกกระปุกสีเพื่อเลือกสีมาวาด</p>
+    <p class="hint">📦 <b>ชั้นโชว์</b> (ผนังด้านหลัง) — วางผลงานเซรามิกของคุณ</p>
+    <h3>การควบคุมกล้อง</h3>
+    <p class="hint">ลากพื้นที่ว่าง = หมุนมุมมอง · ล้อเมาส์ / ถ่างสองนิ้ว = ซูม · คลิกขวาลาก = หมุน · Space = หยุด/หมุนแป้น</p>
+  </section>
+
+  <section data-sec="pottery">
+    <h3>เครื่องมือ</h3>
+    <div class="btns" id="toolBtns">
+      <button class="btn on" data-tool="push">👐 ดัน/ดึง</button>
+      <button class="btn" data-tool="smooth">🪄 ปาดเรียบ</button>
+    </div>
+    <label class="row"><span>ความเร็วแป้น</span><input type="range" id="rpm" min="0" max="120" value="40"><output id="rpmO">40</output></label>
+    <label class="row"><span>ความสูง</span><input type="range" id="height" min="0.6" max="2.4" step="0.05" value="1.2"><output id="heightO">12</output></label>
+    <label class="row"><span>เปิดปากหม้อ</span><input type="checkbox" id="openTop"></label>
+    <h3>รูปทรงสำเร็จรูป</h3>
+    <div class="btns">
+      <button class="btn" data-preset="lump">ก้อนดิน</button>
+      <button class="btn" data-preset="vase">แจกัน</button>
+      <button class="btn" data-preset="bowl">ชาม</button>
+      <button class="btn" data-preset="cup">แก้ว</button>
+    </div>
+    <h3>เคลือบสี</h3>
+    <div class="row"><span>สีหลัก</span><input type="color" id="glazeA" value="#2a9d8f"></div>
+    <div class="row"><span>สีลาย</span><input type="color" id="glazeB" value="#f4e285"></div>
+    <div class="row"><span>ลวดลาย</span>
+      <select id="pattern">
+        <option value="solid">เรียบ</option>
+        <option value="stripes" selected>ลายขวาง</option>
+        <option value="dots">จุดไข่ปลา</option>
+        <option value="wave">คลื่น</option>
+        <option value="gradient">ไล่เฉด</option>
+      </select>
+    </div>
+    <div class="btns">
+      <button class="btn primary" id="fireBtn">🔥 เคลือบและเผา</button>
+      <button class="btn" id="saveBtn">📦 วางบนชั้นโชว์</button>
+    </div>
+    <p class="hint">สถานะ: <b id="status">ดิบ (ยังไม่เผา)</b></p>
+    <p class="hint">เคล็ดลับ: เริ่มจากกด "แจกัน" หรือ "ชาม" แล้วลากบนตัวดินเพื่อปรับรูปทรง ถ้าแก้รูปหลังเผา ชิ้นงานจะกลับเป็นดินดิบ</p>
+  </section>
+
+  <section data-sec="easel">
+    <h3>แปรง</h3>
+    <div class="btns" id="brushBtns">
+      <button class="btn on" data-brush="brush">🖌️ พู่กัน</button>
+      <button class="btn" data-brush="spray">💨 สเปรย์</button>
+      <button class="btn" data-brush="chalk">🖍️ ชอล์ก</button>
+      <button class="btn" data-brush="eraser">🧽 ยางลบ</button>
+    </div>
+    <label class="row"><span>ขนาด</span><input type="range" id="bsize" min="3" max="90" value="18"><output id="bsizeO">18</output></label>
+    <div class="row"><span>สี</span><input type="color" id="paintColor" value="#e63946"></div>
+    <div class="sw" id="swatches"></div>
+    <div class="btns">
+      <button class="btn" id="clearBtn">🗑️ ล้างผ้าใบ</button>
+      <button class="btn primary" id="dlBtn">⬇️ บันทึกภาพ PNG</button>
+    </div>
+    <p class="hint">ลากบนผ้าใบบนขาตั้งเพื่อวาด หรือคลิกกระปุกสีบนโต๊ะเพื่อเปลี่ยนสี</p>
+  </section>
+
+  <section data-sec="shelf">
+    <p class="hint">ชั้นโชว์วางผลงานได้ 5 ชิ้น (ชิ้นใหม่จะแทนที่ชิ้นเก่าตามลำดับ)</p>
+    <p class="hint">ผลงานบนชั้น: <b id="shelfCount">0</b> / 5</p>
+    <div class="btns"><button class="btn" id="shelfClear">เคลียร์ชั้น</button></div>
+    <p class="hint">กลับไปที่แท็บ "ปั้นหม้อ" แล้วกด "วางบนชั้นโชว์" เพื่อเก็บผลงาน</p>
+  </section>
+</div>
+
+<div id="stat">
+  <div>🏺 สูง <b id="sH">12.0</b> ซม.</div>
+  <div>↔️ กว้างสุด <b id="sW">10.0</b> ซม.</div>
+  <div>🔄 แป้นหมุน <b id="sR">40</b> rpm</div>
+  <div>✏️ เส้นที่วาด <b id="sS">0</b></div>
+</div>
+<div id="tip">ลากบนดินเหนียวเพื่อปั้น · ลากบนผ้าใบเพื่อวาด · ลากพื้นที่ว่างเพื่อหมุนมุมมอง</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+"use strict";
+if(!window.THREE){document.getElementById('err').style.display='flex';return;}
+const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+
+/* ---------- Renderer / Scene ---------- */
+const cv=$('#gl');
+const renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0xf2e6d4);
+scene.fog=new THREE.Fog(0xf2e6d4,16,30);
+const camera=new THREE.PerspectiveCamera(45,1,0.1,60);
+
+function resize(){
+  renderer.setSize(innerWidth,innerHeight,false);
+  camera.aspect=innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize',resize);resize();
+
+/* ---------- Lights ---------- */
+scene.add(new THREE.HemisphereLight(0xfff4e0,0xb08a60,0.75));
+const sun=new THREE.DirectionalLight(0xfff0d8,0.95);
+sun.position.set(4,9,6);
+sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);
+const sc=sun.shadow.camera;sc.left=-9;sc.right=9;sc.top=9;sc.bottom=-9;sc.near=1;sc.far=30;
+sun.shadow.bias=-0.0004;
+scene.add(sun);
+const warm=new THREE.PointLight(0xffc27a,0.5,14);
+warm.position.set(0,4.2,1);scene.add(warm);
+
+/* ---------- Helpers ---------- */
+const std=(color,rough=.8,metal=0)=>new THREE.MeshStandardMaterial({color,roughness:rough,metalness:metal});
+function add(geo,mat,x,y,z,parent){
+  const m=new THREE.Mesh(geo,mat);
+  m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;
+  (parent||scene).add(m);return m;
+}
+const box=(w,h,d,c,x,y,z,p,r=.8)=>add(new THREE.BoxGeometry(w,h,d),std(c,r),x,y,z,p);
+const cyl=(rt,rb,h,c,x,y,z,p,r=.8,seg=40)=>add(new THREE.CylinderGeometry(rt,rb,h,seg),std(c,r),x,y,z,p);
+
+function woodTex(){
+  const c=document.createElement('canvas');c.width=c.height=512;
+  const g=c.getContext('2d');
+  const cols=['#b98b5e','#c29567','#af8156','#bf9163'];
+  for(let i=0;i<8;i++){
+    g.fillStyle=cols[i%4];g.fillRect(0,i*64,512,64);
+    for(let k=0;k<40;k++){
+      g.strokeStyle='rgba(70,40,15,'+(0.04+Math.random()*0.07)+')';
+      g.lineWidth=1;g.beginPath();
+      const y=i*64+Math.random()*64;g.moveTo(0,y);g.lineTo(512,y+(Math.random()-.5)*4);g.stroke();
+    }
+    g.fillStyle='rgba(60,35,15,.35)';g.fillRect(0,i*64,512,2);
+  }
+  const t=new THREE.CanvasTexture(c);
+  t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(4,3);t.anisotropy=4;
+  return t;
+}
+
+/* ---------- Room ---------- */
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(22,14),new THREE.MeshStandardMaterial({map:woodTex(),roughness:.85}));
+floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
+box(22,8,.2,0xf0e4d0,0,4,-4.1);
+box(22,1.1,.25,0xc9a37a,0,.55,-4.05);
+// rug
+const rug=new THREE.Mesh(new THREE.CircleGeometry(4.6,64),std(0xd9674a,1));
+rug.rotation.x=-Math.PI/2;rug.position.set(0,.01,.2);rug.scale.set(1.5,1,.8);rug.receiveShadow=true;scene.add(rug);
+const rug2=new THREE.Mesh(new THREE.CircleGeometry(3.6,64),std(0xf2d8a7,1));
+rug2.rotation.x=-Math.PI/2;rug2.position.set(0,.012,.2);rug2.scale.set(1.5,1,.8);rug2.receiveShadow=true;scene.add(rug2);
+
+// wall pictures
+[[-5.2,3.3,0x2a9d8f,0xf4a261],[5.2,3.2,0x4361ee,0xf1c40f],[-1.2,3.7,0xe63946,0xf7e7ce]].forEach(([x,y,a,b])=>{
+  box(1.5,1.1,.08,0x5b3b26,x,y,-3.95);
+  const c=document.createElement('canvas');c.width=150;c.height=110;const g=c.getContext('2d');
+  g.fillStyle='#'+a.toString(16).padStart(6,'0');g.fillRect(0,0,150,110);
+  g.fillStyle='#'+b.toString(16).padStart(6,'0');
+  g.beginPath();g.arc(60,60,34,0,7);g.fill();
+  g.fillStyle='rgba(255,255,255,.55)';g.fillRect(85,20,45,70);
+  const p=new THREE.Mesh(new THREE.PlaneGeometry(1.3,.95),new THREE.MeshStandardMaterial({map:new THREE.CanvasTexture(c),roughness:.9}));
+  p.position.set(x,y,-3.9);scene.add(p);
+});
+
+/* ---------- Shelf ---------- */
+const shelfY=1.7;
+box(6.6,.12,.8,0x7a5234,0,shelfY,-3.6);
+[-2.8,2.8].forEach(x=>{box(.12,.55,.6,0x5b3b26,x,shelfY-.33,-3.65);});
+
+/* ---------- Pottery wheel ---------- */
+const wheelX=-2.8;
+const stand=new THREE.Group();stand.position.set(wheelX,0,0);scene.add(stand);
+cyl(.95,1.05,.8,0x6b4a33,0,.4,0,stand,.7);
+const pan=add(new THREE.TorusGeometry(1.1,.08,16,60),std(0xdcd6ca,.4),0,.82,0,stand);
+pan.rotation.x=Math.PI/2;
+box(.8,.12,.5,0x333333,1.35,.06,.5,stand,.5);
+const wheelHead=new THREE.Group();wheelHead.position.set(0,.88,0);stand.add(wheelHead);
+add(new THREE.CylinderGeometry(.92,.92,.07,60),std(0x555a60,.35,.6),0,0,0,wheelHead);
+// sponge & water bowl
+cyl(.22,.18,.2,0xcfd8dc,1.4,.1,-.4,stand,.3);
+cyl(.19,.19,.02,0x5fb4e0,1.4,.2,-.4,stand,.1);
+
+/* ---------- Clay (lathe) ---------- */
+const N=28;
+let H=1.2;
+let profile=new Array(N).fill(0.5);
+let openTop=false;
+const clayMat=new THREE.MeshPhysicalMaterial({color:0xc47f57,roughness:.95,side:THREE.DoubleSide});
+const clay=new THREE.Mesh(new THREE.BufferGeometry(),clayMat);
+clay.castShadow=true;clay.receiveShadow=true;clay.position.y=.04;
+wheelHead.add(clay);
+let dirty=true;
+function buildGeo(){
+  const pts=[new THREE.Vector2(.001,0)];
+  for(let i=0;i<N;i++)pts.push(new THREE.Vector2(profile[i],i/(N-1)*H));
+  if(!openTop){pts.push(new THREE.Vector2(profile[N-1]*.55,H));pts.push(new THREE.Vector2(.001,H));}
+  return new THREE.LatheGeometry(pts,72);
+}
+function rebuild(){
+  clay.geometry.dispose();clay.geometry=buildGeo();dirty=false;updateStats();
+}
+
+/* glaze texture */
+const gc=document.createElement('canvas');gc.width=gc.height=512;
+const gx=gc.getContext('2d');
+const glazeTex=new THREE.CanvasTexture(gc);
+glazeTex.wrapS=glazeTex.wrapT=THREE.RepeatWrapping;glazeTex.anisotropy=8;
+function drawGlaze(){
+  const w=512,h=512,base=$('#glazeA').value,acc=$('#glazeB').value,pat=$('#pattern').value;
+  gx.clearRect(0,0,w,h);
+  gx.fillStyle=base;gx.fillRect(0,0,w,h);
+  gx.fillStyle=acc;gx.strokeStyle=acc;
+  if(pat==='stripes'){for(let i=0;i<8;i++)gx.fillRect(0,i*64+20,w,22);}
+  else if(pat==='dots'){
+    for(let r=0;r<8;r++)for(let c=0;c<8;c++){gx.beginPath();gx.arc(c*64+16+(r%2?32:0),r*64+32,11,0,7);gx.fill();}
+  }else if(pat==='wave'){
+    gx.lineWidth=10;
+    for(let i=0;i<6;i++){gx.beginPath();for(let x=0;x<=w;x+=4){const y=i*85+42+Math.sin(x/w*Math.PI*2*4)*14;x?gx.lineTo(x,y):gx.moveTo(x,y);}gx.stroke();}
+  }else if(pat==='gradient'){
+    const gr=gx.createLinearGradient(0,0,0,h);gr.addColorStop(0,acc);gr.addColorStop(1,base);
+    gx.fillStyle=gr;gx.fillRect(0,0,w,h);
+  }
+  glazeTex.needsUpdate=true;
+}
+
+/* firing */
+let fired=false;
+const fire={active:false,t:0,swapped:false};
+function lookUnfired(){
+  clayMat.map=null;clayMat.color.set(0xc47f57);clayMat.roughness=.95;clayMat.clearcoat=0;clayMat.needsUpdate=true;
+}
+function lookFired(){
+  drawGlaze();
+  clayMat.map=glazeTex;clayMat.color.set(0xffffff);clayMat.roughness=.25;
+  clayMat.clearcoat=.9;clayMat.clearcoatRoughness=.12;clayMat.needsUpdate=true;
+}
+function setStatus(t){$('#status').textContent=t;}
+function markUnfired(){
+  if(fired||fire.active){
+    fired=false;fire.active=false;clayMat.emissiveIntensity=0;lookUnfired();setStatus('ดิบ (ยังไม่เผา)');
+  }
+}
+$('#fireBtn').onclick=()=>{
+  if(fire.active)return;
+  fire.active=true;fire.t=0;fire.swapped=false;
+  clayMat.emissive.set(0xff5a1a);clayMat.emissiveIntensity=0;
+  setStatus('กำลังเผาในเตา… 🔥');
+};
+['glazeA','glazeB','pattern'].forEach(id=>$('#'+id).addEventListener('input',()=>{if(fired)lookFired();else drawGlaze();}));
+
+/* ---------- Pottery UI ---------- */
+let tool='push';
+$$('#toolBtns .btn').forEach(b=>b.onclick=()=>{
+  tool=b.dataset.tool;$$('#toolBtns .btn').forEach(x=>x.classList.toggle('on',x===b));
+});
+let rpm=40;
+$('#rpm').oninput=e=>{rpm=+e.target.value;$('#rpmO').textContent=rpm;$('#sR').textContent=rpm;};
+$('#height').oninput=e=>{H=+e.target.value;$('#heightO').textContent=Math.round(H*10);markUnfired();dirty=true;};
+$('#openTop').onchange=e=>{openTop=e.target.checked;markUnfired();dirty=true;};
+function setHeightUI(){ $('#height').value=H;$('#heightO').textContent=Math.round(H*10); }
+function preset(name){
+  for(let i=0;i<N;i++){
+    const t=i/(N-1);let r=.5;
+    if(name==='lump'){r=.5;H=1.2;openTop=false;}
+    if(name==='vase'){H=1.8;openTop=true;r=.3+.32*Math.sin(Math.PI*Math.pow(t,.8))+.1*Math.pow(t,6);if(t>.82)r-=.12*Math.sin((t-.82)/.18*Math.PI/2);}
+    if(name==='bowl'){H=.9;openTop=true;r=.22+.55*Math.sin(t*Math.PI/2);}
+    if(name==='cup'){H=1.1;openTop=true;r=.38+.06*t;}
+    profile[i]=clamp(r,.12,.88);
+  }
+  $('#openTop').checked=openTop;setHeightUI();markUnfired();dirty=true;
+}
+$$('[data-preset]').forEach(b=>b.onclick=()=>preset(b.dataset.preset));
+for(let i=0;i<N;i++)profile[i]=.5;
+
+/* ---------- Shelf ---------- */
+const shelfItems=new Array(5).fill(null);
+let shelfIdx=0;
+function updShelfCount(){$('#shelfCount').textContent=shelfItems.filter(Boolean).length;}
+function removeShelf(i){
+  const it=shelfItems[i];if(!it)return;
+  scene.remove(it);it.geometry.dispose();if(it.material.map)it.material.map.dispose();it.material.dispose();shelfItems[i]=null;
+}
+$('#saveBtn').onclick=()=>{
+  if(dirty)rebuild();
+  const slot=shelfIdx%5;shelfIdx++;
+  removeShelf(slot);
+  const m=new THREE.MeshPhysicalMaterial({side:THREE.DoubleSide});
+  if(fired){
+    const c2=document.createElement('canvas');c2.width=c2.height=512;c2.getContext('2d').drawImage(gc,0,0);
+    const t=new THREE.CanvasTexture(c2);t.wrapS=t.wrapT=THREE.RepeatWrapping;
+    m.map=t;m.color.set(0xffffff);m.roughness=.25;m.clearcoat=.9;m.clearcoatRoughness=.12;
+  }else{m.color.set(0xc47f57);m.roughness=.95;}
+  const mesh=new THREE.Mesh(clay.geometry.clone(),m);
+  mesh.scale.setScalar(.38);mesh.castShadow=true;mesh.receiveShadow=true;
+  mesh.position.set(-2.4+slot*1.2,shelfY+.06,-3.55);
+  mesh.userData.pop=0;
+  scene.add(mesh);shelfItems[slot]=mesh;updShelfCount();
+  setStatus((fired?'เผาแล้ว':'ดิบ')+' · วางบนชั้นแล้ว ✔');
+  setView('shelf');
+};
+$('#shelfClear').onclick=()=>{for(let i=0;i<5;i++)removeShelf(i);shelfIdx=0;updShelfCount();};
+
+/* ---------- Easel ---------- */
+const easel=new THREE.Group();easel.position.set(2.8,0,-.2);scene.add(easel);
+const legL=box(.12,3.7,.12,0x8a5a38,-1.0,1.8,.35,easel);legL.rotation.x=-.1;
+const legR=box(.12,3.7,.12,0x8a5a38,1.0,1.8,.35,easel);legR.rotation.x=-.1;
+const legB=box(.12,3.5,.12,0x8a5a38,0,1.75,-.65,easel);legB.rotation.x=.22;
+box(2.2,.1,.1,0x8a5a38,0,1.0,.22,easel);
+box(2.7,.09,.5,0x7a4c2c,0,.82,.32,easel);
+const board=new THREE.Group();board.position.set(0,2.45,.3);board.rotation.x=-.09;easel.add(board);
+box(2.65,2.0,.07,0xf0e0c8,0,0,0,board,.7);
+const PW=1200,PH=900;
+const pc=document.createElement('canvas');pc.width=PW;pc.height=PH;
+const px=pc.getContext('2d');
+const PAPER='#fffaf0';
+function clearPaper(){px.fillStyle=PAPER;px.fillRect(0,0,PW,PH);}
+clearPaper();
+const paintTex=new THREE.CanvasTexture(pc);paintTex.anisotropy=8;
+const paper=new THREE.Mesh(new THREE.PlaneGeometry(2.4,1.8),new THREE.MeshStandardMaterial({map:paintTex,roughness:.92}));
+paper.position.z=.045;paper.receiveShadow=true;board.add(paper);
+// trays on ledge
+add(new THREE.CylinderGeometry(.14,.14,.06,24),std(0xe63946,.5),-.8,.9,.4,easel);
+add(new THREE.CylinderGeometry(.14,.14,.06,24),std(0x4361ee,.5),-.5,.9,.4,easel);
+add(new THREE.CylinderGeometry(.14,.14,.06,24),std(0xf1c40f,.5),-.2,.9,.4,easel);
+const bh=cyl(.025,.025,.9,0xc79a5a,.6,.9,.38,easel);bh.rotation.z=Math.PI/2.2;
+cyl(.04,.03,.2,0x999999,.95,.92,.2,easel,.3).rotation.z=Math.PI/2.2;
+
+/* ---------- Paint table + jars ---------- */
+const tableG=new THREE.Group();tableG.position.set(0,0,-1.6);scene.add(tableG);
+box(3.3,.12,1.1,0x8a5a38,0,.85,0,tableG);
+[[-1.5,-.45],[1.5,-.45],[-1.5,.45],[1.5,.45]].forEach(([x,z])=>box(.12,.8,.12,0x5b3b26,x,.4,z,tableG));
+const paletteCols=['#e63946','#f4a261','#f1c40f','#7bc96f','#4361ee','#9b5de5','#ff5d8f','#2b2b2b'];
+const jarMeshes=[];
+paletteCols.forEach((col,i)=>{
+  const x=-1.33+i*.38,z=-.12+(i%2?.18:-.05);
+  const jar=add(new THREE.CylinderGeometry(.15,.15,.3,24),new THREE.MeshStandardMaterial({color:0xffffff,roughness:.15,transparent:true,opacity:.45}),x,1.06,z,tableG);
+  const paint=add(new THREE.CylinderGeometry(.13,.13,.2,24),std(col,.45),x,1.02,z,tableG);
+  const lid=add(new THREE.CylinderGeometry(.11,.11,.2,24),std(col,.45),x,1.18,z,tableG);
+  lid.scale.set(1,.2,1);lid.position.y=1.215;
+  paint.userData.color=col;jar.userData.color=col;lid.userData.color=col;
+  paint.userData.base=paint.position.y;
+  jarMeshes.push(jar,paint,lid);
+});
+// plant for decoration
+cyl(.3,.22,.5,0xc66b3d,4.6,.25,1.6,null,.7);
+for(let i=0;i<7;i++){
+  const l=add(new THREE.ConeGeometry(.1,.9,8),std(0x4f9d5a,.7),4.6+Math.cos(i)*.18,.95,1.6+Math.sin(i)*.18);
+  l.rotation.set(Math.sin(i)*.5,0,Math.cos(i)*.5);
+}
+// stool
+cyl(.35,.35,.1,0xb78152,-1.6,.75,1.3,null,.7);
+[[-.2,-.2],[.2,-.2],[-.2,.2],[.2,.2]].forEach(([a,b])=>cyl(.04,.04,.7,0x6b4a33,-1.6+a,.38,1.3+b,null,.7,12));
+
+/* ---------- Camera orbit ---------- */
+const views={
+  overview:{t:new THREE.Vector3(0,1.5,-.4),r:10,th:0,ph:1.28},
+  pottery:{t:new THREE.Vector3(wheelX,1.5,0),r:4.4,th:.15,ph:1.3},
+  easel:{t:new THREE.Vector3(2.8,2.2,0),r:4.6,th:-.08,ph:1.45},
+  shelf:{t:new THREE.Vector3(0,1.9,-3.4),r:5.4,th:0,ph:1.42}
+};
+const cur={t:views.overview.t.clone(),r:10,th:0,ph:1.28};
+const goal={t:views.overview.t.clone(),r:10,th:0,ph:1.28};
+function setView(name){
+  const v=views[name];if(!v)return;
+  goal.t.copy(v.t);goal.r=v.r;goal.th=v.th;goal.ph=v.ph;
+  $$('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.view===name));
+  $$('section').forEach(s=>s.classList.toggle('on',s.dataset.sec===name));
+}
+$$('.tabs button').forEach(b=>b.onclick=()=>setView(b.dataset.view));
+function updateCamera(dt){
+  const k=1-Math.exp(-dt*6);
+  cur.th+=(goal.th-cur.th)*k;cur.ph+=(goal.ph-cur.ph)*k;cur.r+=(goal.r-cur.r)*k;
+  cur.t.lerp(goal.t,k);
+  camera.position.set(
+    cur.t.x+cur.r*Math.sin(cur.ph)*Math.sin(cur.th),
+    cur.t.y+cur.r*Math.cos(cur.ph),
+    cur.t.z+cur.r*Math.sin(cur.ph)*Math.cos(cur.th));
+  camera.lookAt(cur.t);
+}
+
+/* ---------- Painting ---------- */
+let brush='brush',bsize=18,paintColor='#e63946',strokes=0,lastP=null;
+$$('#brushBtns .btn').forEach(b=>b.onclick=()=>{
+  brush=b.dataset.brush;$$('#brushBtns .btn').forEach(x=>x.classList.toggle('on',x===b));
+});
+$('#bsize').oninput=e=>{bsize=+e.target.value;$('#bsizeO').textContent=bsize;};
+const swCols=paletteCols.concat(['#ffffff','#6d4c41','#2a9d8f','#264653']);
+const swBox=$('#swatches');
+swCols.forEach(c=>{
+  const i=document.createElement('i');i.style.background=c;i.dataset.c=c;
+  i.onclick=()=>setPaintColor(c);swBox.appendChild(i);
+});
+function setPaintColor(c){
+  paintColor=c;$('#paintColor').value=c;
+  $$('#swatches i').forEach(i=>i.classList.toggle('on',i.dataset.c===c));
+  if(brush==='eraser'){brush='brush';$$('#brushBtns .btn').forEach(x=>x.classList.toggle('on',x.dataset.brush==='brush'));}
+}
+$('#paintColor').oninput=e=>setPaintColor(e.target.value);
+setPaintColor('#e63946');
+$('#clearBtn').onclick=()=>{clearPaper();paintTex.needsUpdate=true;strokes=0;$('#sS').textContent=0;};
+$('#dlBtn').onclick=()=>{
+  pc.toBlob(b=>{
+    const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='my-painting.png';
+    document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+  });
+};
+function stamp(x,y,spacing){
+  if(brush==='brush'){
+    px.globalAlpha=.95;px.fillStyle=paintColor;px.beginPath();px.arc(x,y,bsize/2,0,7);px.fill();
+  }else if(brush==='eraser'){
+    px.globalAlpha=1;px.fillStyle=PAPER;px.beginPath();px.arc(x,y,bsize*.7,0,7);px.fill();
+  }else if(brush==='spray'){
+    px.globalAlpha=.35;px.fillStyle=paintColor;
+    const n=Math.max(2,Math.round(bsize*spacing*.12));
+    for(let i=0;i<n;i++){
+      const a=Math.random()*6.283,r=bsize*Math.sqrt(Math.random());
+      px.fillRect(x+Math.cos(a)*r,y+Math.sin(a)*r,1.6,1.6);
+    }
+  }else if(brush==='chalk'){
+    px.fillStyle=paintColor;px.globalAlpha=.18;px.beginPath();px.arc(x,y,bsize/2,0,7);px.fill();
+    px.globalAlpha=.55;
+    for(let i=0;i<8;i++){
+      const a=Math.random()*6.283,r=bsize/2*Math.sqrt(Math.random());
+      px.fillRect(x+Math.cos(a)*r,y+Math.sin(a)*r,2+Math.random()*2,2+Math.random()*2);
+    }
+  }
+  px.globalAlpha=1;
+}
+function paintAt(uv){
+  const x=uv.x*PW,y=(1-uv.y)*PH;
+  const spacing=Math.max(1.5,bsize*.18);
+  if(lastP){
+    const dx=x-lastP.x,dy=y-lastP.y,d=Math.hypot(dx,dy),n=Math.max(1,Math.ceil(d/spacing));
+    for(let i=1;i<=n;i++)stamp(lastP.x+dx*i/n,lastP.y+dy*i/n,spacing);
+  }else stamp(x,y,spacing);
+  lastP={x,y};paintTex.needsUpdate=true;
+}
+
+/* ---------- Interaction ---------- */
+const ray=new THREE.Raycaster();
+const ndc=new THREE.Vector2();
+function setRay(e){
+  const r=cv.getBoundingClientRect();
+  ndc.set(((e.clientX-r.left)/r.width)*2-1,-((e.clientY-r.top)/r.height)*2+1);
+  ray.setFromCamera(ndc,camera);
+}
+function pick(){
+  const c=[];
+  const j=ray.intersectObjects(jarMeshes,false)[0];if(j)c.push({type:'jar',hit:j});
+  const p=ray.intersectObject(paper,false)[0];if(p)c.push({type:'paint',hit:p});
+  const m=ray.intersectObject(clay,false)[0];if(m)c.push({type:'clay',hit:m});
+  c.sort((a,b)=>a.hit.distance-b.hit.distance);
+  return c[0]||null;
+}
+const pointers=new Map();
+let drag=null,pinchD=0,shape={idx:0,dir:1,lastX:0};
+function pdist(){const a=Array.from(pointers.values());return Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);}
+function idxFromHit(hit){
+  const p=clay.worldToLocal(hit.point.clone());
+  return clamp(Math.round(p.y/H*(N-1)),0,N-1);
+}
+function wet(){ if(!fired&&!fire.active){clayMat.roughness=.5;clayMat.color.set(0xa86a47);wet.t=1.2;} }
+wet.t=0;
+function applyShape(dx){
+  const i0=shape.idx;
+  if(tool==='push'){
+    const dr=dx*shape.dir*.0028*(cur.r/4.4);
+    for(let j=0;j<N;j++){
+      const d=j-i0,w=Math.exp(-d*d/(2*1.3*1.3));
+      if(w>.02)profile[j]=clamp(profile[j]+dr*w,.1,.88);
+    }
+  }else{
+    const src=profile.slice();
+    for(let j=Math.max(0,i0-4);j<=Math.min(N-1,i0+4);j++){
+      const a=src[Math.max(0,j-1)],b=src[Math.min(N-1,j+1)];
+      profile[j]=src[j]*.5+(a+b)*.25;
+    }
+  }
+  markUnfired();wet();dirty=true;
+}
+cv.addEventListener('contextmenu',e=>e.preventDefault());
+cv.addEventListener('pointerdown',e=>{
+  cv.setPointerCapture(e.pointerId);
+  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pointers.size===2){drag={type:'pinch'};pinchD=pdist();return;}
+  if(e.button===2){drag={type:'orbit',x:e.clientX,y:e.clientY};cv.style.cursor='grabbing';return;}
+  setRay(e);
+  const p=pick();
+  if(p&&p.type==='jar'){
+    setPaintColor(p.hit.object.userData.color);
+    jarMeshes.forEach(m=>{if(m.userData.color===paintColor&&m.userData.base)m.userData.pop=1;});
+    setView('easel');drag={type:'none'};return;
+  }
+  if(p&&p.type==='paint'){
+    drag={type:'paint'};lastP=null;strokes++;$('#sS').textContent=strokes;
+    paintAt(p.hit.uv);return;
+  }
+  if(p&&p.type==='clay'){
+    const c=new THREE.Vector3();wheelHead.getWorldPosition(c);c.project(camera);
+    const cx=(c.x*.5+.5)*innerWidth;
+    shape={idx:idxFromHit(p.hit),dir:e.clientX>cx?1:-1,lastX:e.clientX};
+    drag={type:'clay'};return;
+  }
+  drag={type:'orbit',x:e.clientX,y:e.clientY};cv.style.cursor='grabbing';
+});
+cv.addEventListener('pointermove',e=>{
+  if(pointers.has(e.pointerId))pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(drag&&drag.type==='pinch'&&pointers.size>=2){
+    const d=pdist();goal.r=clamp(goal.r*pinchD/d,2.5,14);pinchD=d;return;
+  }
+  if(drag&&drag.type==='orbit'){
+    goal.th-=(e.clientX-drag.x)*.006;
+    goal.ph=clamp(goal.ph-(e.clientY-drag.y)*.005,.35,1.55);
+    drag.x=e.clientX;drag.y=e.clientY;return;
+  }
+  if(drag&&drag.type==='paint'){
+    setRay(e);const h=ray.intersectObject(paper,false)[0];
+    if(h)paintAt(h.uv);else lastP=null;return;
+  }
+  if(drag&&drag.type==='clay'){
+    setRay(e);
+    const h=ray.intersectObject(clay,false)[0];
+    if(h)shape.idx=idxFromHit(h);
+    const dx=e.clientX-shape.lastX;shape.lastX=e.clientX;
+    if(dx||tool==='smooth')applyShape(dx);
+    return;
+  }
+  if(!drag){
+    setRay(e);const p=pick();
+    cv.style.cursor=!p?'grab':p.type==='paint'?'crosshair':p.type==='jar'?'pointer':'ew-resize';
+  }
+});
+function endPtr(e){
+  pointers.delete(e.pointerId);
+  if(drag&&drag.type==='pinch'&&pointers.size<2)drag=null;
+  else if(pointers.size===0){drag=null;lastP=null;cv.style.cursor='grab';}
+}
+cv.addEventListener('pointerup',endPtr);
+cv.addEventListener('pointercancel',endPtr);
+cv.addEventListener('wheel',e=>{
+  e.preventDefault();goal.r=clamp(goal.r*Math.exp(e.deltaY*.001),2.5,14);
+},{passive:false});
+addEventListener('keydown',e=>{
+  if(e.code==='Space'&&!/INPUT|SELECT|TEXTAREA|BUTTON/.test(e.target.tagName)){
+    e.preventDefault();
+    if(rpm>0){wheel.last=rpm;rpm=0;}else rpm=wheel.last||40;
+    $('#rpm').value=rpm;$('#rpmO').textContent=rpm;$('#sR').textContent=rpm;
+  }
+});
+const wheel={last:40};
+
+/* ---------- Stats ---------- */
+function updateStats(){
+  $('#sH').textContent=(H*10).toFixed(1);
+  $('#sW').textContent=(Math.max.apply(null,profile)*20).toFixed(1);
+}
+
+/* ---------- Loop ---------- */
+const clock=new THREE.Clock();
+function frame(){
+  const dt=Math.min(clock.getDelta(),.05);
+  wheelHead.rotation.y+=rpm*Math.PI*2/60*dt;
+  if(dirty)rebuild();
+  // wet look decay
+  if(wet.t>0){
+    wet.t-=dt;
+    if(wet.t<=0&&!fired&&!fire.active){clayMat.roughness=.95;clayMat.color.set(0xc47f57);}
+  }
+  // firing animation
+  if(fire.active){
+    fire.t+=dt;
+    if(fire.t<1.2)clayMat.emissiveIntensity=fire.t/1.2*.9;
+    else{
+      if(!fire.swapped){fire.swapped=true;fired=true;lookFired();setStatus('เผาแล้ว — เคลือบสวย ✨');}
+      clayMat.emissiveIntensity=Math.max(0,.9*(1-(fire.t-1.2)/1.8));
+      if(fire.t>3){fire.active=false;clayMat.emissiveIntensity=0;}
+    }
+  }
+  // jar pop
+  jarMeshes.forEach(m=>{
+    if(m.userData.base!==undefined){
+      const p=m.userData.pop||0;
+      m.position.y=m.userData.base+Math.sin(p*Math.PI)*.08;
+      m.userData.pop=Math.max(0,p-dt*2.2);
+    }
+  });
+  warm.intensity=.5+Math.sin(performance.now()*.001)*.03;
+  updateCamera(dt);
+  renderer.render(scene,camera);
+  requestAnimationFrame(frame);
+}
+drawGlaze();lookUnfired();rebuild();setStatus('ดิบ (ยังไม่เผา)');
+frame();
+})();
+</script>
+</body>
+</html>
